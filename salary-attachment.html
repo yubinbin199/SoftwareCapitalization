@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工资单附件 — NYC Payroll</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+    body { background: #f0f2f5; color: #2b2f36; }
+
+    /* ── 顶部导航栏 ── */
+    .topbar { background: #fff; border-bottom: 1px solid #edf1f7; padding: 0 24px; height: 52px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+    .topbar-left { display: flex; align-items: center; gap: 16px; }
+    .back-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 6px; border: 1px solid #dde2ea; background: #fff; color: #3c4558; font-size: 13px; cursor: pointer; transition: background 0.15s; }
+    .back-btn:hover { background: #f5f7fa; }
+    .back-btn svg { width: 14px; height: 14px; }
+    .topbar-title { font-size: 15px; font-weight: 600; color: #1f2735; }
+    .topbar-meta { display: flex; gap: 20px; font-size: 13px; color: #7a88a0; }
+    .topbar-meta span strong { color: #394458; }
+
+    /* ── 主体内容 ── */
+    .content { padding: 20px 24px 40px; }
+
+    /* 表格卡片 */
+    .table-card { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); overflow: hidden; }
+    .table-toolbar { padding: 14px 18px; border-bottom: 1px solid #edf1f7; font-size: 14px; font-weight: 600; color: #1f2735; }
+
+    /* 横向滚动 */
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 1600px; }
+
+    /* 分组表头 */
+    .thead-group th { background: #eef3fb; padding: 7px 10px; font-size: 11px; font-weight: 600; color: #2080f0; text-align: center; border-bottom: 1px solid #d8e6f7; border-right: 1px solid #d8e6f7; white-space: nowrap; }
+    .thead-group th:last-child { border-right: none; }
+
+    /* 字段表头 */
+    thead .thead-fields th { background: #f7f9fc; padding: 9px 10px; font-size: 12px; color: #7a88a0; font-weight: 500; text-align: right; border-bottom: 1px solid #eef2f7; border-right: 1px solid #f0f3f8; white-space: nowrap; }
+    thead .thead-fields th.left { text-align: left; }
+    thead .thead-fields th:last-child { border-right: none; }
+
+    /* 数据行 */
+    td { padding: 10px 10px; font-size: 12px; color: #394458; border-bottom: 1px solid #eef2f7; border-right: 1px solid #f5f7fa; text-align: right; white-space: nowrap; }
+    td.left { text-align: left; }
+    td:last-child { border-right: none; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f9fafc; }
+
+    /* 合计行 */
+    .total-row td { font-weight: 700; color: #1f2735; background: #f2f5fb; border-top: 2px solid #d8e6f7; }
+
+    /* 金额颜色 */
+    .amt-earn   { color: #1f2735; }
+    .amt-deduct { color: #e34d4d; }
+    .amt-net    { color: #1fa971; font-weight: 700; font-size: 13px; }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部导航 -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <!-- 返回按钮：回到上一页 -->
+      <button class="back-btn" onclick="window.close()">
+        <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        返回
+      </button>
+      <span class="topbar-title">NYC 工资单附件</span>
+    </div>
+    <div class="topbar-meta">
+      <span>薪资期：<strong id="periodLabel">—</strong></span>
+      <span>发薪日：<strong id="payDateLabel">—</strong></span>
+    </div>
+  </div>
+
+  <!-- 主体 -->
+  <div class="content">
+    <div class="table-card">
+      <div class="table-toolbar">员工薪资明细</div>
+      <div class="table-scroll">
+        <table id="payrollTable">
+          <thead>
+            <!-- 第一行：分组标签 -->
+            <tr class="thead-group">
+              <th colspan="3">基本信息</th>
+              <th colspan="6">应发项目（Earnings）</th>
+              <th colspan="10">扣款项目（Deductions）</th>
+              <th colspan="1">合计</th>
+            </tr>
+            <!-- 第二行：字段名 -->
+            <tr class="thead-fields">
+              <th class="left">姓　名</th>
+              <th class="left">部　门</th>
+              <th class="left">职　位</th>
+              <!-- 应发 6 列 -->
+              <th>基本工资</th>
+              <th>加班费</th>
+              <th>住房补贴</th>
+              <th>交通补贴</th>
+              <th>假期薪资</th>
+              <th>应发合计</th>
+              <!-- 扣款 10 列 -->
+              <th>联邦所得税</th>
+              <th>纽约州税</th>
+              <th>纽约市税</th>
+              <th>社会保障税</th>
+              <th>医疗保险税</th>
+              <th>NY 残障险(SDI)</th>
+              <th>NY 带薪家假(PFL)</th>
+              <th>医疗保险</th>
+              <th>牙科保险</th>
+              <th>视力保险</th>
+              <!-- 实发 -->
+              <th>实发金额</th>
+            </tr>
+          </thead>
+          <tbody id="payrollBody"></tbody>
+          <tfoot>
+            <tr class="total-row" id="totalRow"></tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ──────────────────────────────────────────────────────
+       员工数据
+    ────────────────────────────────────────────────────── */
+    const employees = [
+      { name: "James Carter",   dept: "Engineering", title: "Senior Engineer",   base: 9800, ot: 420,  housing: 800, transport: 150, vacation: 0    },
+      { name: "Emily Zhang",    dept: "Engineering", title: "Software Engineer", base: 7500, ot: 0,    housing: 700, transport: 120, vacation: 375  },
+      { name: "Michael Brown",  dept: "Finance",     title: "Finance Manager",   base: 8200, ot: 0,    housing: 750, transport: 120, vacation: 0    },
+      { name: "Sarah Johnson",  dept: "Finance",     title: "Accountant",        base: 6000, ot: 200,  housing: 600, transport: 100, vacation: 300  },
+      { name: "David Lee",      dept: "HR",          title: "HR Manager",        base: 7000, ot: 0,    housing: 650, transport: 100, vacation: 0    },
+      { name: "Lisa Wang",      dept: "HR",          title: "HR Specialist",     base: 5500, ot: 100,  housing: 550, transport: 80,  vacation: 0    },
+      { name: "Robert Kim",     dept: "Operations",  title: "Ops Director",      base: 10500,ot: 0,    housing: 900, transport: 150, vacation: 0    },
+      { name: "Jennifer Davis", dept: "Operations",  title: "Ops Coordinator",   base: 5800, ot: 300,  housing: 580, transport: 100, vacation: 290  },
+      { name: "Thomas Wilson",  dept: "Sales",       title: "Sales Manager",     base: 7800, ot: 0,    housing: 720, transport: 130, vacation: 0    },
+      { name: "Amanda Chen",    dept: "Sales",       title: "Sales Associate",   base: 5200, ot: 450,  housing: 500, transport: 80,  vacation: 0    },
+    ];
+
+    /* 税率 / 扣款比率（纽约市 2026 近似值） */
+    const R = {
+      federal:  0.22,     // 联邦所得税
+      nyState:  0.0685,   // 纽约州税
+      nycTax:   0.03876,  // 纽约市税
+      ss:       0.062,    // 社会保障税（员工部分）
+      medicare: 0.0145,   // 医疗保险税
+      sdi:      0.005,    // NY 残障险 SDI（约 0.5%）
+      pfl:      0.00388,  // NY 带薪家假 PFL（2026年约 0.388%）
+      health:   0.045,    // 医疗保险（员工）
+      dental:   0.008,    // 牙科保险
+      vision:   0.003,    // 视力保险
+    };
+
+    function fmt(n) {
+      return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    /* 从 URL 参数读取薪资期和发薪日 */
+    const params = new URLSearchParams(location.search);
+    document.getElementById("periodLabel").textContent  = params.get("period")  || "—";
+    document.getElementById("payDateLabel").textContent = params.get("payDate") || "—";
+
+    const tbody    = document.getElementById("payrollBody");
+    const totalRow = document.getElementById("totalRow");
+
+    /* 合计累加器 */
+    let T = { gross: 0, federal: 0, nyState: 0, nycTax: 0, ss: 0, medicare: 0,
+              sdi: 0, pfl: 0, health: 0, dental: 0, vision: 0, deduct: 0, net: 0 };
+
+    employees.forEach(emp => {
+      const gross   = emp.base + emp.ot + emp.housing + emp.transport + emp.vacation;
+      const federal = Math.round(gross * R.federal);
+      const nyState = Math.round(gross * R.nyState);
+      const nycTax  = Math.round(gross * R.nycTax);
+      const ss      = Math.round(gross * R.ss);
+      const medicare= Math.round(gross * R.medicare);
+      const sdi     = Math.round(gross * R.sdi);
+      const pfl     = Math.round(gross * R.pfl);
+      const health  = Math.round(gross * R.health);
+      const dental  = Math.round(gross * R.dental);
+      const vision  = Math.round(gross * R.vision);
+      const deduct  = federal + nyState + nycTax + ss + medicare + sdi + pfl + health + dental + vision;
+      const net     = gross - deduct;
+
+      /* 累加合计 */
+      T.gross   += gross;   T.federal += federal; T.nyState += nyState;
+      T.nycTax  += nycTax;  T.ss      += ss;      T.medicare+= medicare;
+      T.sdi     += sdi;     T.pfl     += pfl;     T.health  += health;
+      T.dental  += dental;  T.vision  += vision;  T.deduct  += deduct;
+      T.net     += net;
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="left">${emp.name}</td>
+        <td class="left">${emp.dept}</td>
+        <td class="left">${emp.title}</td>
+        <td class="amt-earn">${fmt(emp.base)}</td>
+        <td class="amt-earn">${fmt(emp.ot)}</td>
+        <td class="amt-earn">${fmt(emp.housing)}</td>
+        <td class="amt-earn">${fmt(emp.transport)}</td>
+        <td class="amt-earn">${fmt(emp.vacation)}</td>
+        <td class="amt-earn" style="font-weight:600">${fmt(gross)}</td>
+        <td class="amt-deduct">(${fmt(federal)})</td>
+        <td class="amt-deduct">(${fmt(nyState)})</td>
+        <td class="amt-deduct">(${fmt(nycTax)})</td>
+        <td class="amt-deduct">(${fmt(ss)})</td>
+        <td class="amt-deduct">(${fmt(medicare)})</td>
+        <td class="amt-deduct">(${fmt(sdi)})</td>
+        <td class="amt-deduct">(${fmt(pfl)})</td>
+        <td class="amt-deduct">(${fmt(health)})</td>
+        <td class="amt-deduct">(${fmt(dental)})</td>
+        <td class="amt-deduct">(${fmt(vision)})</td>
+        <td class="amt-net">${fmt(net)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    /* 合计行 */
+    totalRow.innerHTML = `
+      <td class="left" colspan="3">合　计</td>
+      <td colspan="4"></td>
+      <td style="font-weight:700">${fmt(T.gross)}</td>
+      <td>(${fmt(T.federal)})</td>
+      <td>(${fmt(T.nyState)})</td>
+      <td>(${fmt(T.nycTax)})</td>
+      <td>(${fmt(T.ss)})</td>
+      <td>(${fmt(T.medicare)})</td>
+      <td>(${fmt(T.sdi)})</td>
+      <td>(${fmt(T.pfl)})</td>
+      <td>(${fmt(T.health)})</td>
+      <td>(${fmt(T.dental)})</td>
+      <td>(${fmt(T.vision)})</td>
+      <td class="amt-net">${fmt(T.net)}</td>
+    `;
+  </script>
+</body>
+</html>

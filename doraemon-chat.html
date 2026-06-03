@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Doraemon · New Chat</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+    body { height: 100vh; display: flex; background: #fff; color: #111; overflow: hidden; }
+
+    /* 左侧栏 */
+    .sidebar {
+      width: 220px; border-right: 1px solid #eee; display: flex; flex-direction: column;
+      background: #fafafa; flex-shrink: 0;
+    }
+    .brand { padding: 16px 14px; font-weight: 700; font-size: 15px; }
+    .nav-btn {
+      display: block; margin: 4px 10px; padding: 9px 12px; border-radius: 8px;
+      font-size: 13px; color: #333; text-decoration: none; border: none; background: transparent;
+      text-align: left; cursor: pointer; width: calc(100% - 20px);
+    }
+    .nav-btn.active { background: #e8e8e8; font-weight: 600; }
+    .nav-btn:hover { background: #efefef; }
+    .section-title { font-size: 11px; color: #999; padding: 12px 14px 6px; }
+    .history-item { padding: 8px 14px; font-size: 12px; color: #666; cursor: pointer; }
+    .history-item:hover { background: #f0f0f0; }
+
+    /* 主聊天区 */
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .chat-scroll { flex: 1; overflow-y: auto; padding: 24px 32px 16px; }
+    .user-bubble {
+      max-width: 720px; margin: 0 auto 20px; padding: 12px 16px; background: #f5f5f5;
+      border-radius: 12px; font-size: 14px; line-height: 1.6;
+    }
+    .ai-box {
+      max-width: 720px; margin: 0 auto; border: 1px solid #e8e8e8; border-radius: 12px;
+      padding: 16px 18px; background: #fff;
+    }
+    .ai-thinking { font-size: 12px; color: #888; margin-bottom: 10px; }
+    .ai-success { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+    .ticket-list { list-style: none; font-size: 14px; line-height: 1.9; color: #333; }
+    .ticket-list li strong { color: #111; font-weight: 600; margin-right: 6px; }
+    .ticket-link {
+      display: inline-flex; align-items: center; gap: 6px; color: #2080f0;
+      text-decoration: none; font-weight: 500;
+    }
+    .ticket-link:hover { text-decoration: underline; }
+    .link-icon {
+      width: 18px; height: 18px; background: #f5a623; color: #fff; border-radius: 4px;
+      font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    /* 底部输入 */
+    .composer {
+      border-top: 1px solid #eee; padding: 16px 32px 24px; max-width: 800px; margin: 0 auto; width: 100%;
+    }
+    .composer-box {
+      border: 1px solid #ddd; border-radius: 12px; padding: 12px 14px; display: flex;
+      align-items: flex-end; gap: 10px; background: #fafafa;
+    }
+    .composer-box textarea {
+      flex: 1; border: none; background: transparent; resize: none; font-size: 14px;
+      min-height: 24px; outline: none; font-family: inherit;
+    }
+    .btn-send {
+      padding: 8px 16px; border-radius: 8px; border: none; background: #111; color: #fff;
+      font-size: 13px; cursor: pointer;
+    }
+    .btn-send:disabled { background: #ccc; cursor: not-allowed; }
+
+    .welcome { text-align: center; padding: 80px 20px; color: #888; }
+    .welcome h2 { color: #111; font-size: 22px; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">Doraemon</div>
+    <a class="nav-btn active" href="doraemon-chat.html">New Chat</a>
+    <a class="nav-btn" href="capitalization.html">Workspace · 各系统立项</a>
+    <div class="section-title">Expert Agent</div>
+    <div class="history-item" style="font-weight:600;color:#111">Tech ●</div>
+    <div class="section-title">Today</div>
+    <div class="history-item" id="histCard">纽约地区假期指南</div>
+    <div class="history-item">查询假期余额</div>
+  </aside>
+
+  <main class="main">
+    <div class="chat-scroll" id="chatScroll">
+      <div class="welcome" id="welcomeView">
+        <h2>Good Morning, Demo 用户</h2>
+        <p>输入建卡指令，例如：建卡，分给我自己，纽约地区假期指南，ddl6月3号，归属p系统</p>
+      </div>
+      <div id="chatContent" style="display:none"></div>
+    </div>
+
+    <div class="composer">
+      <div class="composer-box">
+        <textarea id="chatInput" rows="2" placeholder="@A 建票给 @Neo, 任务__, DDL"></textarea>
+        <button type="button" class="btn-send" id="btnSend">Send</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    /* New Chat 建卡 Demo：成功提示展示项目名称、编号；链接跳转 A 卡页 */
+
+    const DEMO_TICKET = {
+      title: "纽约地区假期指南",
+      ticketId: "1400865",
+      assignee: "余斌斌-Yu Binbin (yu.bin@ctw.inc)",
+      dept: "tech",
+      deadline: "2026-06-03",
+      periodStart: "2026-06-01",
+      periodEnd: "2026-06-03",
+      system: "p",
+      projectId: "CAP-P-2026-001",
+      projectName: "统一身份认证对接",
+      status: "pending",
+    };
+
+    const chatInput = document.getElementById("chatInput");
+    const btnSend = document.getElementById("btnSend");
+    const welcomeView = document.getElementById("welcomeView");
+    const chatContent = document.getElementById("chatContent");
+
+    function buildACardUrl() {
+      const q = new URLSearchParams({
+        ticketId: DEMO_TICKET.ticketId,
+        title: DEMO_TICKET.title,
+        projectId: DEMO_TICKET.projectId,
+        projectName: DEMO_TICKET.projectName,
+        system: DEMO_TICKET.system,
+        deadline: DEMO_TICKET.deadline,
+        periodStart: DEMO_TICKET.periodStart,
+        periodEnd: DEMO_TICKET.periodEnd,
+      });
+      return "a-card.html?" + q.toString();
+    }
+
+    /* 渲染「票据创建成功」消息（含项目名称、项目编号） */
+    function renderSuccessCard(userText) {
+      const aUrl = buildACardUrl();
+      sessionStorage.setItem("aCardProject", JSON.stringify({
+        projectId: DEMO_TICKET.projectId,
+        projectName: DEMO_TICKET.projectName,
+      }));
+
+      return `
+        <div class="user-bubble">${escapeHtml(userText)}</div>
+        <div class="ai-box">
+          <div class="ai-thinking">Thinking Complete &gt;</div>
+          <div class="ai-success">✅ 票据创建成功！</div>
+          <ul class="ticket-list">
+            <li><strong>标题:</strong> ${DEMO_TICKET.title}</li>
+            <li><strong>票据ID:</strong> ${DEMO_TICKET.ticketId}</li>
+            <li><strong>受托人:</strong> ${DEMO_TICKET.assignee}</li>
+            <li><strong>部门:</strong> ${DEMO_TICKET.dept}</li>
+            <li><strong>截止时间:</strong> ${DEMO_TICKET.deadline}</li>
+            <li><strong>项目:</strong> ${DEMO_TICKET.system}</li>
+            <li><strong>项目名称:</strong> ${DEMO_TICKET.projectName}</li>
+            <li><strong>项目编号:</strong> ${DEMO_TICKET.projectId}</li>
+            <li><strong>状态:</strong> ${DEMO_TICKET.status}</li>
+            <li><strong>链接:</strong>
+              <a class="ticket-link" href="${aUrl}" target="_blank" rel="noopener">
+                <span class="link-icon">A</span> G123 - A
+              </a>
+            </li>
+          </ul>
+        </div>
+      `;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function sendMessage() {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      welcomeView.style.display = "none";
+      chatContent.style.display = "block";
+      chatContent.innerHTML = renderSuccessCard(text);
+      chatInput.value = "";
+      document.getElementById("chatScroll").scrollTop = 99999;
+    }
+
+    btnSend.addEventListener("click", sendMessage);
+    chatInput.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    /* 演示：带「建卡」关键字时自动填充示例指令 */
+    chatInput.addEventListener("focus", () => {
+      if (!chatInput.value) {
+        chatInput.value = "建卡，分给我自己，纽约地区假期指南，ddl6月3号，归属p系统";
+      }
+    });
+  </script>
+</body>
+</html>

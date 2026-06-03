@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G123 - A · Task Detail</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+    body { height: 100vh; display: flex; background: #f0f2f5; color: #1a1a1a; overflow: hidden; }
+
+    /* 左侧任务列表（简化） */
+    .task-sidebar {
+      width: 320px; background: #fff; border-right: 1px solid #e5e5e5;
+      display: flex; flex-direction: column; flex-shrink: 0;
+    }
+    .task-sidebar h2 { padding: 16px; font-size: 16px; border-bottom: 1px solid #eee; }
+    .task-item {
+      padding: 12px 16px; border-bottom: 1px solid #f5f5f5; cursor: pointer; font-size: 13px;
+    }
+    .task-item.active { background: #f0f7ff; border-left: 3px solid #2080f0; }
+
+    /* A 卡详情 */
+    .detail { flex: 1; background: #fff; overflow-y: auto; padding: 20px 28px 40px; }
+    .tabs { display: flex; gap: 20px; border-bottom: 1px solid #eee; margin-bottom: 16px; }
+    .tab { padding: 10px 0; font-size: 14px; color: #888; cursor: pointer; }
+    .tab.active { color: #111; font-weight: 600; border-bottom: 2px solid #111; margin-bottom: -1px; }
+    .created { font-size: 12px; color: #999; margin-bottom: 12px; }
+    .title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .title-row h1 { font-size: 20px; font-weight: 600; flex: 1; }
+    .icon-btn {
+      border: none; background: transparent; cursor: pointer; color: #888; font-size: 16px; padding: 4px;
+    }
+
+    /* 元信息标签行（红框区域：含可编辑的项目编号、项目名称） */
+    .meta-row {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px;
+    }
+    .meta-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+      border: 1px solid #e0e0e0; border-radius: 20px; font-size: 13px; background: #fff;
+    }
+    .meta-pill.editable { border-color: #c5dcfa; background: #f8fbff; }
+    .meta-pill label { font-size: 11px; color: #888; margin-right: 2px; }
+    /* 项目编号/名称：下拉选择（数据来自 F Expert 归属系统、任务周期内立项） */
+    .meta-select {
+      border: none; background: transparent; font-size: 13px; color: #111;
+      max-width: 200px; outline: none; cursor: pointer; padding: 2px 4px;
+    }
+    .meta-select:focus { outline: 1px solid #2080f0; border-radius: 4px; }
+    .meta-hint { font-size: 11px; color: #888; margin-bottom: 10px; }
+
+    .status-row { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .badge-pending {
+      padding: 4px 12px; border-radius: 6px; background: #fff7e6; color: #d48806;
+      border: 1px solid #ffe58f; font-size: 13px;
+    }
+
+    .section { margin-bottom: 20px; }
+    .section h3 { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #333; }
+    .section p, .section ul { font-size: 14px; line-height: 1.7; color: #555; }
+    .section ul { padding-left: 18px; }
+
+    .output-box {
+      border: 1px solid #eee; border-radius: 8px; padding: 14px; font-size: 13px;
+      line-height: 1.7; color: #444; background: #fafafa; min-height: 80px;
+    }
+
+    .footer-actions {
+      position: sticky; bottom: 0; background: #fff; border-top: 1px solid #eee;
+      padding: 12px 0; display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px;
+    }
+    .btn {
+      padding: 8px 18px; border-radius: 8px; font-size: 13px; cursor: pointer; border: 1px solid #ddd;
+      background: #fff;
+    }
+    .btn-primary { background: #2080f0; color: #fff; border-color: #2080f0; }
+
+    .toast {
+      position: fixed; right: 20px; top: 20px; background: #1fa971; color: #fff;
+      padding: 10px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: 0.2s; z-index: 100;
+    }
+    .toast.show { opacity: 1; }
+    .back-link { font-size: 13px; color: #2080f0; text-decoration: none; margin-bottom: 12px; display: inline-block; }
+  </style>
+</head>
+<body>
+  <aside class="task-sidebar">
+    <h2>My Tasks</h2>
+    <div class="task-item active" id="taskListItem">软件资本化流程确认</div>
+    <div class="task-item">纽约地区假期指南</div>
+  </aside>
+
+  <main class="detail">
+    <a class="back-link" href="doraemon-chat.html">← 返回 New Chat</a>
+
+    <div class="tabs">
+      <span class="tab active">Detail</span>
+      <span class="tab">History</span>
+    </div>
+    <div class="created" id="createdDate">2026-06-01 Created</div>
+
+    <div class="title-row">
+      <h1 id="cardTitle">软件资本化流程确认</h1>
+      <button type="button" class="icon-btn" title="编辑标题">✎</button>
+    </div>
+
+    <!-- 元信息：项目编号/名称下拉，选项为票据归属系统（如 P）在任务周期内的立项 -->
+    <p class="meta-hint" id="projectFilterHint"></p>
+    <div class="meta-row">
+      <span class="meta-pill">🏢 Tech</span>
+      <span class="meta-pill" id="systemPill">⏱ <span id="systemTag">f</span></span>
+      <span class="meta-pill">👤 余斌斌-Yu Bin…</span>
+      <span class="meta-pill">⏳ <span id="deadlineTag">06-04</span></span>
+      <span class="meta-pill editable">
+        <label>项目编号</label>
+        <select id="projectIdSelect" class="meta-select" aria-label="项目编号"></select>
+      </span>
+      <span class="meta-pill editable">
+        <label>项目名称</label>
+        <select id="projectNameSelect" class="meta-select" aria-label="项目名称"></select>
+      </span>
+    </div>
+
+    <div class="status-row">
+      <span class="badge-pending">Pending</span>
+      <span style="font-size:13px;color:#888">0 min</span>
+      <button type="button" class="btn">Set to Highest Priority</button>
+    </div>
+
+    <div class="section">
+      <h3>任务背景</h3>
+      <p>为配合公司软件资本化合规要求，需对现有研发项目进行立项登记与工时归集，确保后续审计可追溯。</p>
+    </div>
+    <div class="section">
+      <h3>工作内容</h3>
+      <ul>
+        <li>梳理并确认软件资本化流程的现状与需求</li>
+        <li>与各系统负责人对齐立项字段与审批节点</li>
+        <li>完成 Demo 环境联调与验收材料准备</li>
+      </ul>
+    </div>
+    <div class="section">
+      <h3>输出要求</h3>
+      <ul>
+        <li>资本化流程确认纪要（含项目编号、项目名称映射规则）</li>
+        <li>各系统立项表字段说明文档</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <h3>Output</h3>
+      <div class="output-box" id="outputBox">
+        已关联立项编号 <strong id="outProjectId">CAP-P-2026-001</strong>，
+        项目名称 <strong id="outProjectName">统一身份认证对接</strong>。
+        可在上方下拉框选择 F Expert · 归属系统、任务周期内的立项项目，保存后同步至 Output。
+      </div>
+    </div>
+
+    <div class="footer-actions">
+      <button type="button" class="btn" id="btnSaveProject">保存项目信息</button>
+      <button type="button" class="btn btn-primary">Complete</button>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="projects-data.js"></script>
+  <script>
+    /* A 卡：下拉选项 = 票据归属系统（URL 中 system=p → P 系统）在任务周期内的立项 */
+
+    const params = new URLSearchParams(location.search);
+    const stored = JSON.parse(sessionStorage.getItem("aCardProject") || "null");
+    const rawSystem = (params.get("system") || stored?.system || "p").toUpperCase();
+    const TARGET_SYSTEM = rawSystem === "PUBLISHER" ? "Publisher" : rawSystem;
+
+    const state = {
+      ticketId: params.get("ticketId") || "1400865",
+      title: params.get("title") || "纽约地区假期指南",
+      projectId: params.get("projectId") || stored?.projectId || "CAP-P-2026-001",
+      projectName: params.get("projectName") || stored?.projectName || "统一身份认证对接",
+      system: params.get("system") || "p",
+      deadline: params.get("deadline") || "2026-06-03",
+      periodStart: params.get("periodStart") || "2026-06-01",
+      periodEnd: params.get("periodEnd") || params.get("deadline") || "2026-06-03",
+    };
+
+    const projectIdSelect = document.getElementById("projectIdSelect");
+    const projectNameSelect = document.getElementById("projectNameSelect");
+    let projectsInPeriod = [];
+
+    function loadAllProjects() {
+      const fromStorage = sessionStorage.getItem("fExpertProjects");
+      if (fromStorage) {
+        try { return JSON.parse(fromStorage); } catch (e) { /* 忽略 */ }
+      }
+      return window.F_EXPERT_PROJECTS || [];
+    }
+
+    /* 立项周期与任务周期有交集则纳入下拉 */
+    function periodOverlaps(projStart, projEnd, taskStart, taskEnd) {
+      return projStart <= taskEnd && projEnd >= taskStart;
+    }
+
+    function getProjectsInTaskPeriod() {
+      const all = loadAllProjects();
+      return all.filter(p =>
+        p.system === TARGET_SYSTEM &&
+        p.periodStart && p.periodEnd &&
+        periodOverlaps(p.periodStart, p.periodEnd, state.periodStart, state.periodEnd)
+      );
+    }
+
+    function fillSelectOptions() {
+      projectIdSelect.innerHTML = "";
+      projectNameSelect.innerHTML = "";
+      if (!projectsInPeriod.length) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = `暂无 ${TARGET_SYSTEM} 系统周期内立项`;
+        projectIdSelect.appendChild(opt.cloneNode(true));
+        projectNameSelect.appendChild(opt);
+        return;
+      }
+      projectsInPeriod.forEach((p, i) => {
+        const o1 = document.createElement("option");
+        o1.value = p.id;
+        o1.textContent = p.id;
+        o1.dataset.index = i;
+        projectIdSelect.appendChild(o1);
+
+        const o2 = document.createElement("option");
+        o2.value = p.id;
+        o2.textContent = p.name;
+        o2.dataset.index = i;
+        projectNameSelect.appendChild(o2);
+      });
+    }
+
+    function selectProjectById(id) {
+      const idx = projectsInPeriod.findIndex(p => p.id === id);
+      if (idx < 0) return;
+      projectIdSelect.selectedIndex = idx;
+      projectNameSelect.selectedIndex = idx;
+      state.projectId = projectsInPeriod[idx].id;
+      state.projectName = projectsInPeriod[idx].name;
+      syncOutputPreview();
+    }
+
+    function initFromState() {
+      document.getElementById("cardTitle").textContent = state.title;
+      document.getElementById("systemTag").textContent = state.system;
+      if (state.deadline) {
+        document.getElementById("deadlineTag").textContent = state.deadline.slice(5);
+        document.getElementById("createdDate").textContent = state.deadline.slice(0, 10) + " Created";
+      }
+      document.getElementById("projectFilterHint").textContent =
+        `可选范围：F Expert · ${TARGET_SYSTEM} 系统 · 任务周期 ${state.periodStart} 至 ${state.periodEnd} 内的立项（共 ${projectsInPeriod.length} 项）`;
+
+      fillSelectOptions();
+      if (projectsInPeriod.some(p => p.id === state.projectId)) {
+        selectProjectById(state.projectId);
+      } else if (projectsInPeriod.length) {
+        selectProjectById(projectsInPeriod[0].id);
+      }
+
+      if (params.get("title")) {
+        document.querySelectorAll(".task-item").forEach(el => el.classList.remove("active"));
+        const ny = document.querySelectorAll(".task-item")[1];
+        if (ny) { ny.classList.add("active"); ny.textContent = state.title; }
+      }
+    }
+
+    function syncOutputPreview() {
+      document.getElementById("outProjectId").textContent = state.projectId || "—";
+      document.getElementById("outProjectName").textContent = state.projectName || "—";
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2000);
+    }
+
+    function saveProject() {
+      if (!state.projectId || !state.projectName) {
+        showToast("请选择项目编号与项目名称");
+        return;
+      }
+      sessionStorage.setItem("aCardProject", JSON.stringify({
+        projectId: state.projectId,
+        projectName: state.projectName,
+      }));
+      syncOutputPreview();
+      showToast("已保存所选立项");
+    }
+
+    projectIdSelect.addEventListener("change", () => {
+      selectProjectById(projectIdSelect.value);
+    });
+    projectNameSelect.addEventListener("change", () => {
+      selectProjectById(projectNameSelect.value);
+    });
+    document.getElementById("btnSaveProject").addEventListener("click", saveProject);
+
+    projectsInPeriod = getProjectsInTaskPeriod();
+    initFromState();
+  </script>
+</body>
+</html>

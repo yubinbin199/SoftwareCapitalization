@@ -1,0 +1,1195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Doraemon · 资本化立项 Demo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif; }
+    body { background: #f5f5f5; color: #1a1a1a; height: 100vh; overflow: hidden; }
+
+    /* 整体三栏，对齐截图一 Doraemon */
+    .dora-app { display: flex; height: 100vh; }
+
+    /* ── 左栏：Expert Agent 列表（默认收起，可点击按钮展开） ── */
+    .col-left {
+      width: 200px; background: #fafafa; border-right: 1px solid #e8e8e8;
+      display: flex; flex-direction: column; flex-shrink: 0;
+      position: relative; transition: width 0.22s ease; overflow: hidden;
+    }
+    .col-left.collapsed { width: 44px; }
+    .col-left-inner {
+      display: flex; flex-direction: column; flex: 1; min-height: 0;
+      width: 200px; transition: opacity 0.18s ease;
+    }
+    .col-left.collapsed .col-left-inner {
+      opacity: 0; pointer-events: none;
+    }
+    /* 展开/收起按钮：收起时仍显示在窄条上 */
+    .sidebar-toggle {
+      position: absolute; top: 14px; right: 8px; z-index: 5;
+      width: 28px; height: 28px; border: 1px solid #ddd; border-radius: 6px;
+      background: #fff; cursor: pointer; font-size: 14px; line-height: 1;
+      color: #555; display: flex; align-items: center; justify-content: center;
+    }
+    .sidebar-toggle:hover { background: #f0f0f0; border-color: #ccc; }
+    .col-left.collapsed .sidebar-toggle {
+      right: auto; left: 50%; transform: translateX(-50%);
+    }
+    .brand { padding: 16px 14px 10px; font-size: 15px; font-weight: 700; color: #111; letter-spacing: -0.3px; }
+    .nav-top { padding: 0 10px 8px; }
+    .nav-top a {
+      display: block; padding: 8px 10px; font-size: 13px; color: #444; text-decoration: none;
+      border-radius: 6px; margin-bottom: 2px;
+    }
+    .nav-top a:hover { background: #eee; }
+    .agent-title { font-size: 11px; color: #888; padding: 10px 14px 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .agent-list { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+    .agent-item {
+      display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px;
+      font-size: 13px; color: #333; cursor: pointer; margin-bottom: 2px;
+    }
+    .agent-item:hover { background: #efefef; }
+    .agent-item.active { background: #e8e8e8; font-weight: 600; }
+    .agent-item.active::before {
+      content: ""; width: 6px; height: 6px; border-radius: 50%; background: #111; flex-shrink: 0;
+    }
+    .agent-item:not(.active)::before { content: ""; width: 6px; flex-shrink: 0; }
+    .user-foot {
+      border-top: 1px solid #e8e8e8; padding: 12px 14px; font-size: 12px; color: #666;
+    }
+    .user-foot strong { display: block; color: #111; font-size: 13px; margin-bottom: 2px; }
+
+    /* ── 中栏：F Expert 任务区（截图一中间面板） ── */
+    .col-mid {
+      width: 300px; background: #fff; border-right: 1px solid #e8e8e8;
+      display: flex; flex-direction: column; flex-shrink: 0;
+    }
+    .mid-header { padding: 14px 14px 10px; border-bottom: 1px solid #f0f0f0; }
+    .mid-header h2 { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+    .mid-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .mid-tab {
+      padding: 4px 10px; border-radius: 12px; font-size: 12px; border: 1px solid #ddd;
+      background: #fff; cursor: pointer; color: #555;
+    }
+    .mid-tab.active { background: #111; color: #fff; border-color: #111; }
+    .mid-search {
+      width: 100%; border: 1px solid #e0e0e0; border-radius: 8px; padding: 8px 10px;
+      font-size: 12px; color: #888;
+    }
+    .mid-total { font-size: 11px; color: #999; padding: 8px 14px 0; }
+    .action-cards { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .action-card {
+      border: 1px solid #ebebeb; border-radius: 10px; padding: 12px; cursor: pointer;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .action-card:hover { border-color: #ccc; }
+    .action-card.active {
+      border-color: #2080f0; background: #f8fbff; box-shadow: 0 0 0 1px #2080f0;
+    }
+    .action-card .ac-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .action-card .ac-desc { font-size: 11px; color: #888; line-height: 1.4; }
+    .task-list { flex: 1; overflow-y: auto; border-top: 1px solid #f0f0f0; }
+    .task-item {
+      padding: 12px 14px; border-bottom: 1px solid #f5f5f5; cursor: pointer; font-size: 13px;
+    }
+    .task-item:hover { background: #fafafa; }
+    .task-item .t-time { font-size: 11px; color: #aaa; margin-top: 4px; }
+
+    /* ── 右栏：立项表格主内容区 ── */
+    .col-right { flex: 1; display: flex; flex-direction: column; background: #fff; min-width: 0; }
+    .right-top {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 20px; border-bottom: 1px solid #f0f0f0;
+    }
+    .right-top h1 { font-size: 16px; font-weight: 600; }
+    .bell { font-size: 12px; color: #888; }
+
+    .right-body { flex: 1; overflow: auto; padding: 16px 20px 24px; }
+
+    /* 工具栏：按系统筛选立项表 */
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 12px; margin-bottom: 14px;
+    }
+    .toolbar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .filter-label { font-size: 13px; color: #666; }
+    .system-select {
+      border: 1px solid #ddd; border-radius: 8px; padding: 7px 12px; font-size: 13px;
+      background: #fff; min-width: 140px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 5px 12px; border-radius: 14px; font-size: 12px; cursor: pointer;
+      border: 1px solid #ddd; background: #fff; color: #555;
+    }
+    .chip.active { background: #111; color: #fff; border-color: #111; }
+
+    .btn {
+      padding: 7px 14px; border-radius: 8px; font-size: 13px; cursor: pointer;
+      border: 1px solid #ddd; background: #fff;
+    }
+    .btn-primary { background: #2080f0; color: #fff; border-color: #2080f0; }
+    .btn-primary:disabled { background: #c5d5e8; border-color: #c5d5e8; color: #fff; cursor: not-allowed; }
+
+    /* 立项主表 */
+    .table-wrap { border: 1px solid #ebebeb; border-radius: 10px; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 1100px; }
+    thead { background: #fafafa; }
+    th {
+      padding: 10px 12px; text-align: left; font-size: 12px; color: #777;
+      font-weight: 500; border-bottom: 1px solid #eee; white-space: nowrap;
+    }
+    td {
+      padding: 11px 12px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0;
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    /* 新建立项后的空白行：淡粉色背景突出 */
+    tr.row-new-draft td { background: #fff0f3; }
+    tr.row-new-draft:hover td { background: #ffe8ee; }
+    .cell-empty { color: #c8c8c8; }
+    /* 新建行内可编辑控件 */
+    .cell-input {
+      width: 100%; min-width: 100px; border: 1px solid #e0c4cc; border-radius: 6px;
+      padding: 6px 8px; font-size: 12px; background: #fff;
+    }
+    .cell-input:focus { outline: none; border-color: #2080f0; }
+    .period-inputs { display: flex; flex-direction: column; gap: 6px; }
+    .period-inputs label { font-size: 11px; color: #888; }
+    .staff-editor { display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
+    .staff-row-edit {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .staff-row-edit select, .staff-row-edit input { font-size: 12px; padding: 4px 6px; border: 1px solid #ddd; border-radius: 4px; }
+    .staff-row-edit .ic-salary { font-size: 11px; color: #666; min-width: 88px; }
+    .btn-mini {
+      font-size: 11px; padding: 3px 8px; border: 1px solid #ddd; border-radius: 4px;
+      background: #fff; cursor: pointer;
+    }
+    .btn-mini:hover { background: #f5f5f5; }
+    .btn-mini.danger { color: #e34d4d; border-color: #f5c6c6; }
+
+    .text-wrap { max-width: 180px; white-space: normal; line-height: 1.45; }
+    .staff-lines { font-size: 12px; line-height: 1.7; }
+    .amount { color: #111; font-variant-numeric: tabular-nums; }
+
+    .action-link {
+      color: #2080f0; font-size: 13px; cursor: pointer; text-decoration: none;
+      border: none; background: none; padding: 0;
+    }
+    .action-link:hover { text-decoration: underline; }
+    .action-link:disabled { color: #bbb; cursor: not-allowed; text-decoration: none; }
+
+    /* 是否资本化：可编辑下拉框 */
+    .cap-select {
+      border: 1px solid #ddd; border-radius: 6px; padding: 5px 8px;
+      font-size: 13px; cursor: pointer; background: #fff; min-width: 72px;
+    }
+    .cap-select.cap-yes { color: #1fa971; font-weight: 600; border-color: #b8eed9; }
+    .cap-select.cap-no { color: #666; }
+    .badge-pending {
+      display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 4px;
+      background: #fffbe6; color: #d48806; border: 1px solid #ffe58f; margin-left: 6px;
+    }
+    .badge-done {
+      display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 4px;
+      background: #f0fff8; color: #1fa971; border: 1px solid #b8eed9; margin-left: 6px;
+    }
+
+    .empty-hint { text-align: center; padding: 40px; color: #aaa; font-size: 14px; }
+
+    .toast {
+      position: fixed; right: 20px; top: 20px; padding: 10px 16px; border-radius: 8px;
+      background: #1fa971; color: #fff; font-size: 13px; opacity: 0; transition: all 0.2s; z-index: 2000;
+    }
+    .toast.show { opacity: 1; }
+
+    .modal-mask {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.35);
+      display: flex; align-items: center; justify-content: center; z-index: 1500;
+      opacity: 0; visibility: hidden; transition: all 0.2s;
+    }
+    .modal-mask.show { opacity: 1; visibility: visible; }
+    .modal {
+      background: #fff; border-radius: 12px; width: 440px; max-width: 92vw; padding: 24px;
+    }
+    .modal h3 { font-size: 16px; margin-bottom: 16px; }
+    .modal p { font-size: 14px; color: #555; line-height: 1.6; margin-bottom: 8px; }
+    .preview-list { list-style: none; margin: 12px 0 4px; padding: 12px 14px; background: #f7f9fc; border-radius: 8px; border: 1px solid #edf1f7; }
+    .preview-list li { display: flex; padding: 8px 0; border-bottom: 1px solid #eef2f7; font-size: 13px; }
+    .preview-list li:last-child { border-bottom: none; }
+    .preview-list .pk { width: 88px; color: #7a88a0; flex-shrink: 0; }
+    .preview-list .pv { color: #1f2735; flex: 1; word-break: break-word; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    .modal.modal-wide { width: min(1200px, 96vw); max-height: 88vh; display: flex; flex-direction: column; padding: 20px 24px; }
+    .modal-wide .modal-body-scroll { flex: 1; overflow: auto; margin: 12px 0; }
+    .modal-sub { font-size: 12px; color: #888; margin-bottom: 10px; }
+
+    .op-actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+    tr.row-editing-approved td { background: #fffbe6 !important; }
+
+    /* 查看 Task 表格（截图2风格，仅中文列） */
+    .task-detail-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 1000px; }
+    .task-detail-table thead tr { background: #1e3a5f; color: #fff; }
+    .task-detail-table th { padding: 10px 8px; text-align: left; font-weight: 500; white-space: nowrap; }
+    .task-detail-table td { padding: 9px 8px; border-bottom: 1px solid #e8ecf2; vertical-align: top; }
+    .task-detail-table tbody tr:nth-child(even) { background: #f7f9fc; }
+    .task-detail-table tr.cap-yes-row { background: #e8f8ef !important; }
+    .task-detail-table tr.cap-no-row { background: #fff0f3 !important; }
+    .task-detail-table a { color: #2080f0; }
+    .task-detail-table tr.task-total-row { background: #eef2f7 !important; font-weight: 600; }
+    .task-detail-table tr.task-total-row td { border-top: 2px solid #c5d0dc; }
+
+    /* 右栏默认占位（未点立项卡片时） */
+    .placeholder {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      color: #aaa; font-size: 14px; flex-direction: column; gap: 8px;
+    }
+    .panel-projects { display: none; flex-direction: column; flex: 1; min-height: 0; }
+    .panel-projects.show { display: flex; }
+  </style>
+</head>
+<body>
+  <div class="dora-app">
+
+    <!-- 左栏：默认收起（class collapsed），点击 › 可展开 -->
+    <aside class="col-left collapsed" id="colLeft">
+      <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="展开侧边栏" title="展开侧边栏">›</button>
+      <div class="col-left-inner">
+        <div class="brand">Doraemon</div>
+        <nav class="nav-top">
+          <a href="doraemon-chat.html">New Chat</a>
+          <a href="capitalization.html">Workspace</a>
+        </nav>
+        <div class="agent-title">Expert Agent</div>
+        <div class="agent-list" id="agentList"></div>
+        <div class="user-foot">
+          <strong>Demo 用户</strong>
+          demo@company.com
+        </div>
+      </div>
+    </aside>
+
+    <!-- 中栏：F Expert（从 F 系统入口进入，与截图一致） -->
+    <section class="col-mid" id="colMid">
+      <div class="mid-header">
+        <h2 id="midTitle">F Expert</h2>
+        <div class="mid-tabs">
+          <button type="button" class="mid-tab active">Waiting</button>
+          <button type="button" class="mid-tab">@Me</button>
+        </div>
+        <input type="text" class="mid-search" placeholder="Search by title" />
+      </div>
+      <div class="mid-total" id="midTotal">8 条立项 · 资本化 Demo</div>
+
+      <!-- 快捷入口卡片：点击「各系统立项」在右侧展示表格 -->
+      <div class="action-cards">
+        <div class="action-card" data-card="invoice">
+          <div class="ac-title">Invoice Collection</div>
+          <div class="ac-desc">Submit payment requests</div>
+        </div>
+        <div class="action-card" data-card="voucher">
+          <div class="ac-title">Voucher Collection</div>
+          <div class="ac-desc">Submit payment vouchers</div>
+        </div>
+        <div class="action-card active" data-card="projects" id="cardProjects">
+          <div class="ac-title">各系统立项</div>
+          <div class="ac-desc">资本化流程 · 筛选各系统并发起立项审批</div>
+        </div>
+      </div>
+
+      <div class="task-list" id="taskList"></div>
+    </section>
+
+    <!-- 右栏：立项表格 -->
+    <main class="col-right">
+      <div class="right-top">
+        <h1 id="rightTitle">各系统立项</h1>
+        <span class="bell">🔔 2065</span>
+      </div>
+
+      <!-- 未选中立项时的占位 -->
+      <div class="placeholder" id="placeholder" style="display:none;">
+        <p>请点击中间栏「各系统立项」卡片</p>
+      </div>
+
+      <!-- 立项表格面板 -->
+      <div class="panel-projects show" id="panelProjects">
+        <div class="right-body">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <span class="filter-label">筛选系统：</span>
+              <div class="chips" id="systemChips"></div>
+            </div>
+            <!-- 默认「全部」时禁用，仅选中单个系统（A/B/F 等）时可新增 -->
+            <button type="button" class="btn btn-primary" id="btnNew" disabled title="请先选择单个系统">+ 新建立项</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>编号</th>
+                  <th>项目名称</th>
+                  <th>目的</th>
+                  <th>预计周期</th>
+                  <th>人员级别 &amp; 人数</th>
+                  <th>职级工资金额</th>
+                  <th>任务类型</th>
+                  <th>是否资本化</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="projectTbody"></tbody>
+            </table>
+          </div>
+          <p class="empty-hint" id="emptyHint" style="display:none;">当前筛选下暂无立项</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- 查看 Task：项目周期内的 Jira Task 列表（无状态、QA状态，仅中文） -->
+  <div class="modal-mask" id="taskViewModal">
+    <div class="modal modal-wide">
+      <h3 id="taskViewTitle">查看 Task</h3>
+      <p class="modal-sub" id="taskViewSubtitle"></p>
+      <div class="modal-body-scroll table-wrap">
+        <table class="task-detail-table">
+          <thead>
+            <tr>
+              <th>task ID</th>
+              <th>task 链接</th>
+              <th>开发者(员工ID)</th>
+              <th>任务名称</th>
+              <th>增强/维护</th>
+              <th>工时</th>
+              <th>自动可资本化</th>
+              <th>资本化工时</th>
+              <th>资本化金额</th>
+            </tr>
+          </thead>
+          <tbody id="taskViewTbody"></tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="btnTaskViewClose">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 发起审批：预览编号、名称、周期、是否资本化 -->
+  <div class="modal-mask" id="approvalModal">
+    <div class="modal">
+      <h3>发起立项审批 · 预览</h3>
+      <ul class="preview-list" id="approvalPreviewList"></ul>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="btnApprovalCancel">取消</button>
+        <button type="button" class="btn btn-primary" id="btnApprovalConfirm">确认发起</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="projects-data.js"></script>
+  <script>
+    /* ================================================================
+       资本化立项 Demo
+       - 入口：截图一 Doraemon 左侧选 F → 中间 F Expert → 点「各系统立项」
+       - 系统：A B D E P F Publisher
+       - 表格字段按需求完整展示
+    ================================================================ */
+
+    const SYSTEMS = ["A", "B", "D", "E", "P", "F", "Publisher"];
+    const ENTRY_SYSTEM = "F";
+    const IC_LEVELS = ["IC1", "IC2", "IC3", "IC4"];
+    /* 任务类型：增强默认资本化，维护默认不资本化 */
+    const TASK_TYPES = ["增强", "维护"];
+    const LEVEL_SALARY = { IC1: 16000, IC2: 22000, IC3: 30000, IC4: 45000 };
+
+    let projects = [
+      {
+        id: "CAP-F-2026-001", system: "F", name: "研发工时归集规则建设",
+        purpose: "统一各业务线研发工时归集规则，支撑后续资本化分摊",
+        periodStart: "2026-04-01", periodEnd: "2026-09-30",
+        staff: [
+          { level: "IC4", count: 2, salary: LEVEL_SALARY.IC4 },
+          { level: "IC3", count: 4, salary: LEVEL_SALARY.IC3 },
+          { level: "IC2", count: 3, salary: LEVEL_SALARY.IC2 },
+        ],
+        taskType: "增强", capitalized: "是", approvalStatus: null,
+      },
+      {
+        id: "CAP-F-2026-002", system: "F", name: "Publisher 对账能力",
+        purpose: "F 系统与 Publisher 对接的数据校验与对账",
+        periodStart: "2026-06-01", periodEnd: "2026-11-30",
+        staff: [
+          { level: "IC4", count: 1, salary: LEVEL_SALARY.IC4 },
+          { level: "IC3", count: 2, salary: LEVEL_SALARY.IC3 },
+        ],
+        taskType: "维护", capitalized: "否", approvalStatus: "待审批",
+      },
+      {
+        id: "CAP-A-2026-001", system: "A", name: "A 系统性能优化",
+        purpose: "核心模块性能优化，满足资本化验收指标",
+        periodStart: "2026-05-01", periodEnd: "2026-10-31",
+        staff: [
+          { level: "IC4", count: 1, salary: LEVEL_SALARY.IC4 },
+          { level: "IC2", count: 5, salary: LEVEL_SALARY.IC2 },
+        ],
+        taskType: "增强", capitalized: "是", approvalStatus: "已审批",
+      },
+      {
+        id: "CAP-A-2026-002", system: "A", name: "A 系统接口改造",
+        purpose: "对外 API 兼容与性能提升",
+        periodStart: "2026-06-01", periodEnd: "2026-08-31",
+        staff: [{ level: "IC3", count: 2, salary: LEVEL_SALARY.IC3 }],
+        taskType: "增强", capitalized: "是", approvalStatus: null,
+      },
+      {
+        id: "CAP-A-2026-003", system: "A", name: "A 系统安全加固",
+        purpose: "权限与审计日志合规改造",
+        periodStart: "2026-04-15", periodEnd: "2026-06-20",
+        staff: [{ level: "IC2", count: 3, salary: LEVEL_SALARY.IC2 }],
+        taskType: "维护", capitalized: "否", approvalStatus: null,
+      },
+      {
+        id: "CAP-B-2026-001", system: "B", name: "多租户隔离方案",
+        purpose: "B 系统多租户隔离设计与落地",
+        periodStart: "2026-07-01", periodEnd: "2027-01-31",
+        staff: [
+          { level: "IC3", count: 3, salary: LEVEL_SALARY.IC3 },
+          { level: "IC1", count: 2, salary: LEVEL_SALARY.IC1 },
+        ],
+        taskType: "维护", capitalized: "否", approvalStatus: null,
+      },
+      {
+        id: "CAP-D-2026-001", system: "D", name: "报表与审计合规",
+        purpose: "报表导出与审计日志合规改造",
+        periodStart: "2026-08-01", periodEnd: "2026-12-31",
+        staff: [{ level: "IC4", count: 2, salary: LEVEL_SALARY.IC4 }],
+        taskType: "增强", capitalized: "是", approvalStatus: null,
+      },
+      {
+        id: "CAP-E-2026-001", system: "E", name: "国际化与多币种",
+        purpose: "国际化文案与多币种结算支持",
+        periodStart: "2026-09-01", periodEnd: "2027-03-31",
+        staff: [
+          { level: "IC3", count: 2, salary: LEVEL_SALARY.IC3 },
+          { level: "IC2", count: 4, salary: LEVEL_SALARY.IC2 },
+        ],
+        taskType: "维护", capitalized: "否", approvalStatus: null,
+      },
+      {
+        id: "CAP-P-2026-001", system: "P", name: "统一身份认证对接",
+        purpose: "权限模型升级，对接统一身份认证",
+        periodStart: "2026-05-15", periodEnd: "2026-12-15",
+        staff: [
+          { level: "IC4", count: 1, salary: LEVEL_SALARY.IC4 },
+          { level: "IC4", count: 2, salary: LEVEL_SALARY.IC4 },
+        ],
+        taskType: "增强", capitalized: "是", approvalStatus: null,
+      },
+      {
+        id: "CAP-P-2026-002", system: "P", name: "P 系统假期规则配置",
+        purpose: "纽约等地区假期规则配置与发布",
+        periodStart: "2026-06-01", periodEnd: "2026-08-31",
+        staff: [{ level: "IC3", count: 2, salary: LEVEL_SALARY.IC3 }],
+        taskType: "增强", capitalized: "是", approvalStatus: null,
+      },
+      {
+        id: "CAP-PUB-2026-001", system: "Publisher", name: "分发链路监控告警",
+        purpose: "内容分发链路监控与告警体系",
+        periodStart: "2026-10-01", periodEnd: "2027-04-30",
+        staff: [
+          { level: "IC4", count: 1, salary: LEVEL_SALARY.IC4 },
+          { level: "IC3", count: 3, salary: LEVEL_SALARY.IC3 },
+        ],
+        taskType: "维护", capitalized: "否", approvalStatus: null,
+      },
+    ];
+
+    let currentFilter = "all";
+    let selectedAgent = ENTRY_SYSTEM;
+    let pendingApprovalId = null;
+    const approvedEditSnapshots = {};
+
+    /* Demo：各项目周期内的 Task 明细（仅中文展示字段） */
+    /* task ID 为纯数字编号（与票据 ID 1400865 同风格） */
+    const ALL_TASK_ITEMS = [
+      { taskId: "1400860", jira: "https://jira.example.com/browse/1400860", empId: "EMP-005", desc: "实现并行赛程生成 worker", category: "新功能开发", enhMaint: "增强", hours: 32.0, autoCap: true, capHours: 32.0, capAmount: 2040, taskDate: "2026-05-12" },
+      { taskId: "1400861", jira: "https://jira.example.com/browse/1400861", empId: "EMP-005", desc: "Bracket API 缓存层重构", category: "性能优化", enhMaint: "增强", hours: 28.0, autoCap: true, capHours: 28.0, capAmount: 1785, taskDate: "2026-06-03" },
+      { taskId: "1400862", jira: "https://jira.example.com/browse/1400862", empId: "EMP-012", desc: "修复赛程冲突边界条件", category: "缺陷修复", enhMaint: "维护", hours: 8.0, autoCap: false, capHours: 0, capAmount: 0, taskDate: "2026-07-18" },
+      { taskId: "1400863", jira: "https://jira.example.com/browse/1400863", empId: "EMP-012", desc: "生产环境日志采集补丁", category: "运维支持", enhMaint: "维护", hours: 6.0, autoCap: false, capHours: 0, capAmount: 0, taskDate: "2026-08-02" },
+      { taskId: "1400864", jira: "https://jira.example.com/browse/1400864", empId: "EMP-005", desc: "性能压测与指标看板", category: "性能优化", enhMaint: "增强", hours: 24.0, autoCap: true, capHours: 24.0, capAmount: 1530, taskDate: "2026-09-15" },
+      { taskId: "1400866", jira: "https://jira.example.com/browse/1400866", empId: "EMP-018", desc: "核心模块单元测试补全", category: "质量保障", enhMaint: "维护", hours: 16.0, autoCap: false, capHours: 0, capAmount: 0, taskDate: "2026-10-08" },
+      { taskId: "1400867", jira: "https://jira.example.com/browse/1400867", empId: "EMP-003", desc: "工时归集规则配置中心", category: "新功能开发", enhMaint: "增强", hours: 40.0, autoCap: true, capHours: 40.0, capAmount: 2550, taskDate: "2026-04-20" },
+      { taskId: "1400868", jira: "https://jira.example.com/browse/1400868", empId: "EMP-007", desc: "Publisher 对账差异报表", category: "新功能开发", enhMaint: "增强", hours: 22.0, autoCap: true, capHours: 22.0, capAmount: 1400, taskDate: "2026-07-10" },
+    ];
+
+    const agentList = document.getElementById("agentList");
+    const systemChips = document.getElementById("systemChips");
+    const btnNew = document.getElementById("btnNew");
+    const projectTbody = document.getElementById("projectTbody");
+    const emptyHint = document.getElementById("emptyHint");
+    const taskList = document.getElementById("taskList");
+    const toast = document.getElementById("toast");
+
+    function formatMoney(n) {
+      return "¥" + n.toLocaleString("zh-CN");
+    }
+
+    function formatPeriod(p) {
+      if (!p.periodStart || !p.periodEnd) return "";
+      return p.periodStart + " 至 " + p.periodEnd;
+    }
+
+    /* 生成新立项编号 */
+    function generateProjectId(sys) {
+      const prefix = sys === "Publisher" ? "PUB" : sys;
+      const seq = String(projects.filter(p => p.system === sys).length + 1).padStart(3, "0");
+      return `CAP-${prefix}-2026-${seq}`;
+    }
+
+    /* 人员级别 & 人数：多行文本，不写具体姓名 */
+    function renderStaffLevels(staff) {
+      if (!staff || !staff.length) return "";
+      return staff.map(s => `<div>${s.level} × ${s.count} 人</div>`).join("");
+    }
+
+    /* 职级工资金额：按职级列出月薪 */
+    function renderStaffSalary(staff) {
+      if (!staff || !staff.length) return "";
+      return staff.map(s =>
+        `<div class="amount">${s.level}：${formatMoney(s.salary)}/月</div>`
+      ).join("");
+    }
+
+    function cellOrEmpty(html) {
+      return html ? html : '<span class="cell-empty">—</span>';
+    }
+
+    /* 根据任务类型自动设置是否资本化：增强→是，维护→否（不可手动改） */
+    function applyCapitalizedByTaskType(p) {
+      if (p.taskType === "增强") p.capitalized = "是";
+      else if (p.taskType === "维护") p.capitalized = "否";
+      else p.capitalized = "";
+    }
+
+    /* 基础信息是否填完（含任务类型、名称、目的、周期、人员） */
+    function isBaseComplete(p) {
+      const staffOk = p.staff && p.staff.length > 0 &&
+        p.staff.every(s => IC_LEVELS.includes(s.level) && s.count > 0);
+      const taskOk = p.taskType === "增强" || p.taskType === "维护";
+      return !!(taskOk && p.name && p.name.trim() && p.purpose && p.purpose.trim() &&
+        p.periodStart && p.periodEnd && staffOk);
+    }
+
+    /* 全部填完后可发起审批（是否资本化由任务类型自动决定，不单独勾选） */
+    function isProjectComplete(p) {
+      return isBaseComplete(p);
+    }
+
+    function icOptions(selected) {
+      return IC_LEVELS.map(ic =>
+        `<option value="${ic}"${selected === ic ? " selected" : ""}>${ic}</option>`
+      ).join("");
+    }
+
+    /* 新建行：可编辑的人员配置区 */
+    function renderStaffEditor(p) {
+      if (!p.staff || !p.staff.length) {
+        p.staff = [{ level: "IC3", count: "", salary: LEVEL_SALARY.IC3 }];
+      }
+      const rows = p.staff.map((s, i) => `
+        <div class="staff-row-edit" data-index="${i}">
+          <select class="draft-ic-level" data-id="${p.id}" data-index="${i}">${icOptions(s.level)}</select>
+          <input type="number" class="draft-ic-count" data-id="${p.id}" data-index="${i}" min="1" placeholder="人数" value="${s.count || ""}" style="width:56px" />
+          <span class="ic-salary">${formatMoney(LEVEL_SALARY[s.level] || 0)}/月</span>
+          <button type="button" class="btn-mini danger draft-remove-staff" data-id="${p.id}" data-index="${i}">删</button>
+        </div>
+      `).join("");
+      return `
+        <div class="staff-editor" data-id="${p.id}">
+          ${rows}
+          <button type="button" class="btn-mini draft-add-staff" data-id="${p.id}">+ 添加职级</button>
+        </div>
+      `;
+    }
+
+    /* 新建行：红色框内各列可编辑 */
+    function renderDraftEditableCells(p) {
+      return {
+        name: `<input class="cell-input draft-field" data-id="${p.id}" data-field="name" placeholder="项目名称" value="${escapeAttr(p.name)}" />`,
+        purpose: `<textarea class="cell-input draft-field" data-id="${p.id}" data-field="purpose" rows="2" placeholder="目的">${escapeHtml(p.purpose)}</textarea>`,
+        period: renderPeriodEditor(p, "draft-field"),
+        staff: renderStaffEditor(p),
+        salary: `<div class="staff-lines draft-salary-preview" data-id="${p.id}">${cellOrEmpty(renderStaffSalary(p.staff.filter(s => s.count > 0)))}</div>`,
+      };
+    }
+
+    /* 已审批项目「修改」：仅周期、任务类型、人员可编辑 */
+    function renderPeriodEditor(p, fieldClass) {
+      const cls = fieldClass || "approved-field";
+      return `<div class="period-inputs">
+          <label>开始</label><input type="date" class="cell-input ${cls}" data-id="${p.id}" data-field="periodStart" value="${p.periodStart || ""}" />
+          <label>结束</label><input type="date" class="cell-input ${cls}" data-id="${p.id}" data-field="periodEnd" value="${p.periodEnd || ""}" />
+        </div>`;
+    }
+
+    function renderTaskTypeCell(p) {
+      if (p.isNewDraft || p.isEditingApproved) return renderTaskTypeSelect(p);
+      if (p.approvalStatus === "已审批") {
+        return p.taskType ? `<span>${p.taskType}</span>` : '<span class="cell-empty">—</span>';
+      }
+      return renderTaskTypeSelect(p);
+    }
+
+    /* 是否资本化：只读展示，随任务类型自动显示（增强=是，维护=否） */
+    function renderCapDisplay(p) {
+      applyCapitalizedByTaskType(p);
+      if (!p.taskType) return '<span class="cell-empty cap-display">—</span>';
+      const cls = p.capitalized === "是" ? "cap-yes" : "cap-no";
+      return `<span class="cap-display ${cls}" style="font-weight:600">${p.capitalized}</span>`;
+    }
+
+    function updateCapDisplayInRow(p) {
+      const row = document.querySelector(`tr[data-id="${p.id}"]`);
+      if (!row) return;
+      const td = row.cells[7];
+      if (td) td.innerHTML = renderCapDisplay(p);
+    }
+
+    function renderOperationsCell(p, approveDisabled) {
+      const isApproved = p.approvalStatus === "已审批";
+      if (isApproved) {
+        if (p.isEditingApproved) {
+          return `<div class="op-actions">
+            <button type="button" class="action-link btn-save-approved" data-id="${p.id}">保存</button>
+            <button type="button" class="action-link btn-cancel-approved" data-id="${p.id}">取消</button>
+            <button type="button" class="action-link btn-view-tasks" data-id="${p.id}">查看Task</button>
+          </div>`;
+        }
+        return `<div class="op-actions">
+          <button type="button" class="action-link btn-edit-approved" data-id="${p.id}">修改</button>
+          <button type="button" class="action-link btn-view-tasks" data-id="${p.id}">查看Task</button>
+          <button type="button" class="action-link btn-approve" disabled>发起审批</button>
+        </div>`;
+      }
+      return `<button type="button" class="action-link btn-approve" data-id="${p.id}" ${approveDisabled ? "disabled" : ""}>发起审批</button>`;
+    }
+
+    /* 按项目预计周期筛选 Task */
+    function getTasksInPeriod(p) {
+      if (!p.periodStart || !p.periodEnd) return [];
+      return ALL_TASK_ITEMS.filter(t => t.taskDate >= p.periodStart && t.taskDate <= p.periodEnd);
+    }
+
+    function formatUsd(n) {
+      return "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function openTaskView(projectId) {
+      const p = projects.find(x => x.id === projectId);
+      if (!p) return;
+      const tasks = getTasksInPeriod(p);
+      document.getElementById("taskViewTitle").textContent = "查看 Task · " + p.name;
+      document.getElementById("taskViewSubtitle").textContent =
+        `编号 ${p.id} · 周期 ${formatPeriod(p)} · 共 ${tasks.length} 条（周期内）`;
+      const tbody = document.getElementById("taskViewTbody");
+      if (!tasks.length) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#888;padding:24px">该周期内暂无 Task 数据</td></tr>`;
+      } else {
+        const sumHours = tasks.reduce((s, t) => s + t.hours, 0);
+        const sumCapHours = tasks.reduce((s, t) => s + t.capHours, 0);
+        const sumCapAmount = tasks.reduce((s, t) => s + t.capAmount, 0);
+        const rows = tasks.map(t => `
+          <tr class="${t.autoCap ? "cap-yes-row" : "cap-no-row"}">
+            <td>${t.taskId}</td>
+            <td><a href="${t.jira}" target="_blank" rel="noopener">${t.jira}</a></td>
+            <td>${t.empId}</td>
+            <td>${t.desc}</td>
+            <td>${t.enhMaint}</td>
+            <td>${t.hours.toFixed(1)}</td>
+            <td>${t.autoCap ? "是" : "否"}</td>
+            <td>${t.capHours.toFixed(1)}</td>
+            <td>${formatUsd(t.capAmount)}</td>
+          </tr>
+        `).join("");
+        const totalRow = `
+          <tr class="task-total-row">
+            <td colspan="5">total</td>
+            <td>${sumHours.toFixed(1)}</td>
+            <td></td>
+            <td>${sumCapHours.toFixed(1)}</td>
+            <td>${formatUsd(sumCapAmount)}</td>
+          </tr>`;
+        tbody.innerHTML = rows + totalRow;
+      }
+      document.getElementById("taskViewModal").classList.add("show");
+    }
+
+    function startApprovedEdit(id) {
+      const p = projects.find(x => x.id === id);
+      if (!p || p.approvalStatus !== "已审批") return;
+      approvedEditSnapshots[id] = JSON.parse(JSON.stringify({
+        periodStart: p.periodStart, periodEnd: p.periodEnd,
+        taskType: p.taskType, staff: p.staff, capitalized: p.capitalized,
+      }));
+      p.isEditingApproved = true;
+      renderTable();
+    }
+
+    function saveApprovedEdit(id) {
+      const p = projects.find(x => x.id === id);
+      if (!p) return;
+      if (!p.periodStart || !p.periodEnd) {
+        showToast("请填写完整的预计周期");
+        return;
+      }
+      const staffOk = p.staff && p.staff.every(s => s.count > 0);
+      if (!staffOk || !p.taskType) {
+        showToast("请填写任务类型与人员配置");
+        return;
+      }
+      delete approvedEditSnapshots[id];
+      p.isEditingApproved = false;
+      renderTable();
+      renderTaskList();
+      showToast("已保存修改");
+    }
+
+    function cancelApprovedEdit(id) {
+      const p = projects.find(x => x.id === id);
+      const snap = approvedEditSnapshots[id];
+      if (p && snap) {
+        Object.assign(p, snap);
+        p.staff = JSON.parse(JSON.stringify(snap.staff));
+      }
+      delete approvedEditSnapshots[id];
+      if (p) p.isEditingApproved = false;
+      renderTable();
+    }
+
+    function escapeAttr(s) {
+      return String(s || "").replace(/"/g, "&quot;");
+    }
+    function escapeHtml(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    /* 任务类型下拉：选增强/维护后联动是否资本化 */
+    function renderTaskTypeSelect(p) {
+      const opts = TASK_TYPES.map(t =>
+        `<option value="${t}"${p.taskType === t ? " selected" : ""}>${t}</option>`
+      ).join("");
+      const placeholder = !p.taskType
+        ? `<option value="" selected>请选择</option>` : `<option value="">请选择</option>`;
+      return `<select class="cap-select task-type-edit" data-id="${p.id}" aria-label="任务类型">
+        ${placeholder}${opts}
+      </select>`;
+    }
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    /* 按系统标签筛选列表 */
+    function getFilteredList() {
+      if (currentFilter === "all") return projects;
+      return projects.filter(p => p.system === currentFilter);
+    }
+
+    /* 「全部」时禁用新建立项，选中单个系统才可点 */
+    function updateNewButtonState() {
+      const canAdd = currentFilter !== "all";
+      btnNew.disabled = !canAdd;
+      btnNew.title = canAdd ? "在当前系统下新建立项" : "请先选择单个系统（如 F、A）";
+    }
+
+    function renderTable() {
+      const list = getFilteredList();
+
+      if (!list.length) {
+        projectTbody.innerHTML = "";
+        emptyHint.style.display = "block";
+        return;
+      }
+      emptyHint.style.display = "none";
+
+      projectTbody.innerHTML = list.map((p) => {
+        const isDraft = !!p.isNewDraft;
+        const complete = isProjectComplete(p);
+        const canApprove = complete && (!p.approvalStatus || p.approvalStatus === null);
+        const statusBadge = p.approvalStatus === "待审批"
+          ? '<span class="badge-pending">待审批</span>'
+          : p.approvalStatus === "已审批"
+            ? '<span class="badge-done">已审批</span>'
+            : "";
+
+        const isApprovedEditing = p.approvalStatus === "已审批" && p.isEditingApproved;
+        let nameCell, purposeCell, periodCell, staffCell, salaryCell;
+        if (isDraft) {
+          const d = renderDraftEditableCells(p);
+          nameCell = d.name;
+          purposeCell = d.purpose;
+          periodCell = d.period;
+          staffCell = d.staff;
+          salaryCell = d.salary;
+        } else if (isApprovedEditing) {
+          nameCell = cellOrEmpty(p.name ? `<strong>${p.name}</strong>${statusBadge}` : "");
+          purposeCell = cellOrEmpty(p.purpose);
+          periodCell = renderPeriodEditor(p, "approved-field");
+          staffCell = renderStaffEditor(p);
+          salaryCell = `<div class="staff-lines approved-salary-preview" data-id="${p.id}">${cellOrEmpty(renderStaffSalary(p.staff.filter(s => s.count > 0)))}</div>`;
+        } else {
+          nameCell = cellOrEmpty(p.name ? `<strong>${p.name}</strong>${statusBadge}` : "");
+          purposeCell = cellOrEmpty(p.purpose);
+          periodCell = cellOrEmpty(formatPeriod(p));
+          staffCell = cellOrEmpty(renderStaffLevels(p.staff));
+          salaryCell = cellOrEmpty(renderStaffSalary(p.staff));
+        }
+
+        const approveDisabled = !canApprove;
+        const rowClass = [isDraft ? "row-new-draft" : "", isApprovedEditing ? "row-editing-approved" : ""].filter(Boolean).join(" ");
+
+        return `
+          <tr data-id="${p.id}" class="${rowClass}">
+            <td>${p.id}</td>
+            <td>${nameCell}</td>
+            <td class="text-wrap">${purposeCell}</td>
+            <td>${periodCell}</td>
+            <td>${staffCell}</td>
+            <td>${salaryCell}</td>
+            <td>${renderTaskTypeCell(p)}</td>
+            <td>${renderCapDisplay(p)}</td>
+            <td>${renderOperationsCell(p, approveDisabled)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      bindTableEvents();
+    }
+
+    /* 表格内事件：编辑、职级、审批、资本化 */
+    function bindTableEvents() {
+      document.querySelectorAll(".btn-approve:not([disabled])").forEach(btn => {
+        btn.onclick = () => openApproval(btn.dataset.id);
+      });
+
+      document.querySelectorAll(".draft-field, .approved-field").forEach(el => {
+        el.oninput = el.onchange = () => {
+          const p = projects.find(x => x.id === el.dataset.id);
+          if (!p) return;
+          p[el.dataset.field] = el.value;
+          if (p.isEditingApproved) return;
+          refreshRowActions(p.id);
+        };
+      });
+
+      document.querySelectorAll(".btn-edit-approved").forEach(btn => {
+        btn.onclick = () => startApprovedEdit(btn.dataset.id);
+      });
+      document.querySelectorAll(".btn-save-approved").forEach(btn => {
+        btn.onclick = () => saveApprovedEdit(btn.dataset.id);
+      });
+      document.querySelectorAll(".btn-cancel-approved").forEach(btn => {
+        btn.onclick = () => cancelApprovedEdit(btn.dataset.id);
+      });
+      document.querySelectorAll(".btn-view-tasks").forEach(btn => {
+        btn.onclick = () => openTaskView(btn.dataset.id);
+      });
+
+      document.querySelectorAll(".draft-ic-level").forEach(sel => {
+        sel.onchange = () => {
+          const p = projects.find(x => x.id === sel.dataset.id);
+          if (!p) return;
+          const i = +sel.dataset.index;
+          p.staff[i].level = sel.value;
+          p.staff[i].salary = LEVEL_SALARY[sel.value];
+          sel.closest(".staff-row-edit").querySelector(".ic-salary").textContent =
+            formatMoney(LEVEL_SALARY[sel.value]) + "/月";
+          updateSalaryPreview(p);
+          updateApprovedSalaryPreview(p);
+          refreshRowActions(p.id);
+        };
+      });
+
+      document.querySelectorAll(".draft-ic-count").forEach(inp => {
+        inp.oninput = () => {
+          const p = projects.find(x => x.id === inp.dataset.id);
+          if (!p) return;
+          p.staff[+inp.dataset.index].count = parseInt(inp.value, 10) || 0;
+          updateSalaryPreview(p);
+          updateApprovedSalaryPreview(p);
+          refreshRowActions(p.id);
+        };
+      });
+
+      document.querySelectorAll(".draft-add-staff").forEach(btn => {
+        btn.onclick = () => {
+          const p = projects.find(x => x.id === btn.dataset.id);
+          if (!p) return;
+          p.staff.push({ level: "IC2", count: "", salary: LEVEL_SALARY.IC2 });
+          renderTable();
+        };
+      });
+
+      document.querySelectorAll(".draft-remove-staff").forEach(btn => {
+        btn.onclick = () => {
+          const p = projects.find(x => x.id === btn.dataset.id);
+          if (!p || p.staff.length <= 1) return;
+          p.staff.splice(+btn.dataset.index, 1);
+          renderTable();
+        };
+      });
+
+      document.querySelectorAll(".task-type-edit").forEach(sel => {
+        sel.onchange = () => {
+          const p = projects.find(x => x.id === sel.dataset.id);
+          if (!p) return;
+          p.taskType = sel.value;
+          applyCapitalizedByTaskType(p);
+          updateCapDisplayInRow(p);
+          refreshRowActions(p.id);
+          renderTaskList();
+          if (p.taskType) {
+            showToast(`任务类型：${p.taskType}，是否资本化自动展示为「${p.capitalized}」`);
+          }
+        };
+      });
+    }
+
+    function updateSalaryPreview(p) {
+      const box = document.querySelector(`.draft-salary-preview[data-id="${p.id}"]`);
+      if (box) {
+        const valid = p.staff.filter(s => s.count > 0);
+        box.innerHTML = cellOrEmpty(renderStaffSalary(valid));
+      }
+    }
+
+    function updateApprovedSalaryPreview(p) {
+      const box = document.querySelector(`.approved-salary-preview[data-id="${p.id}"]`);
+      if (box) {
+        const valid = p.staff.filter(s => s.count > 0);
+        box.innerHTML = cellOrEmpty(renderStaffSalary(valid));
+      }
+    }
+
+    /* 填完后更新「发起审批」是否可用，避免整表重绘丢焦点 */
+    function refreshRowActions(id) {
+      const p = projects.find(x => x.id === id);
+      if (!p) return;
+      const complete = isProjectComplete(p);
+      const row = document.querySelector(`tr[data-id="${id}"]`);
+      if (!row) return;
+      const btn = row.querySelector(".btn-approve");
+      if (btn) btn.disabled = !(complete && (!p.approvalStatus || p.approvalStatus === null));
+      if (complete && p.isNewDraft) renderTaskList();
+    }
+
+    /* 左栏 Expert Agent：立项相关系统 */
+    function initAgents() {
+      SYSTEMS.forEach(sys => {
+        const el = document.createElement("div");
+        el.className = "agent-item" + (sys === ENTRY_SYSTEM ? " active" : "");
+        el.textContent = sys;
+        el.dataset.sys = sys;
+        el.addEventListener("click", () => selectAgent(sys));
+        agentList.appendChild(el);
+      });
+    }
+
+    function selectAgent(sys) {
+      selectedAgent = sys;
+      document.querySelectorAll(".agent-item").forEach(el => {
+        el.classList.toggle("active", el.dataset.sys === sys);
+      });
+      document.getElementById("midTitle").textContent = sys + " Expert";
+      renderTaskList();
+      if (sys === ENTRY_SYSTEM) {
+        document.getElementById("cardProjects").classList.add("active");
+        document.getElementById("panelProjects").classList.add("show");
+      }
+    }
+
+    /* 中栏任务列表：展示当前系统下的立项摘要 */
+    function renderTaskList() {
+      const list = projects.filter(p => p.system === selectedAgent);
+      if (!list.length) {
+        taskList.innerHTML = '<div class="task-item" style="color:#aaa">暂无立项任务</div>';
+        return;
+      }
+      taskList.innerHTML = list.map(p => `
+        <div class="task-item" data-id="${p.id}">
+          ${p.isNewDraft ? p.id + "（待填写）" : p.name}
+          <div class="t-time">${p.id} · ${p.isNewDraft ? "新建" : p.capitalized === "是" ? "已资本化" : "未资本化"}</div>
+        </div>
+      `).join("");
+      taskList.querySelectorAll(".task-item").forEach(el => {
+        el.addEventListener("click", () => {
+          currentFilter = selectedAgent;
+          syncFilterUI();
+          updateNewButtonState();
+          renderTable();
+          document.getElementById("cardProjects").click();
+        });
+      });
+    }
+
+    /* 筛选器：仅保留系统标签（已去掉下拉框与职级筛选） */
+    function initFilters() {
+      const allChip = document.createElement("button");
+      allChip.type = "button";
+      allChip.className = "chip active";
+      allChip.dataset.sys = "all";
+      allChip.textContent = "全部";
+      allChip.addEventListener("click", () => setFilter("all"));
+      systemChips.appendChild(allChip);
+
+      SYSTEMS.forEach(sys => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chip";
+        chip.dataset.sys = sys;
+        chip.textContent = sys;
+        chip.addEventListener("click", () => setFilter(sys));
+        systemChips.appendChild(chip);
+      });
+
+    }
+
+    function setFilter(value) {
+      currentFilter = value;
+      syncFilterUI();
+      updateNewButtonState();
+      renderTable();
+    }
+
+    function syncFilterUI() {
+      document.querySelectorAll(".chip").forEach(c => {
+        c.classList.toggle("active", c.dataset.sys === currentFilter);
+      });
+    }
+
+    /* 中间卡片切换 */
+    document.querySelectorAll(".action-card").forEach(card => {
+      card.addEventListener("click", () => {
+        document.querySelectorAll(".action-card").forEach(c => c.classList.remove("active"));
+        card.classList.add("active");
+        if (card.dataset.card === "projects") {
+          document.getElementById("panelProjects").classList.add("show");
+          document.getElementById("rightTitle").textContent = "各系统立项";
+          renderTable();
+        } else {
+          showToast("Demo：请使用「各系统立项」卡片");
+        }
+      });
+    });
+
+    /* 发起审批 */
+    const approvalModal = document.getElementById("approvalModal");
+
+    function openApproval(id) {
+      const p = projects.find(x => x.id === id);
+      if (!p || !isProjectComplete(p) || p.approvalStatus) return;
+      pendingApprovalId = id;
+      document.getElementById("approvalPreviewList").innerHTML = `
+        <li><span class="pk">编号</span><span class="pv">${p.id}</span></li>
+        <li><span class="pk">名称</span><span class="pv">${escapeHtml(p.name)}</span></li>
+        <li><span class="pk">周期</span><span class="pv">${formatPeriod(p)}</span></li>
+        <li><span class="pk">任务类型</span><span class="pv">${p.taskType || "—"}</span></li>
+        <li><span class="pk">是否资本化</span><span class="pv">${p.capitalized}</span></li>
+      `;
+      approvalModal.classList.add("show");
+    }
+
+    document.getElementById("btnApprovalCancel").addEventListener("click", () => {
+      approvalModal.classList.remove("show");
+      pendingApprovalId = null;
+    });
+
+    document.getElementById("btnApprovalConfirm").addEventListener("click", () => {
+      const p = projects.find(x => x.id === pendingApprovalId);
+      if (p) {
+        p.approvalStatus = "待审批";
+        p.isNewDraft = false;
+        showToast("已发起审批：" + p.name);
+        renderTable();
+        renderTaskList();
+      }
+      approvalModal.classList.remove("show");
+      pendingApprovalId = null;
+    });
+
+    approvalModal.addEventListener("click", e => {
+      if (e.target === approvalModal) approvalModal.classList.remove("show");
+    });
+
+    const taskViewModal = document.getElementById("taskViewModal");
+    document.getElementById("btnTaskViewClose").addEventListener("click", () => {
+      taskViewModal.classList.remove("show");
+    });
+    taskViewModal.addEventListener("click", e => {
+      if (e.target === taskViewModal) taskViewModal.classList.remove("show");
+    });
+
+    /* 新建立项：顶部插入仅含编号的空行，淡粉色背景 */
+    btnNew.addEventListener("click", () => {
+      if (currentFilter === "all") {
+        showToast("请先选择单个系统后再新建立项");
+        return;
+      }
+      const sys = currentFilter;
+      projects.unshift({
+        id: generateProjectId(sys),
+        system: sys,
+        isNewDraft: true,
+        name: "",
+        purpose: "",
+        periodStart: "",
+        periodEnd: "",
+        staff: [{ level: "IC3", count: "", salary: LEVEL_SALARY.IC3 }],
+        taskType: "",
+        capitalized: "",
+        approvalStatus: null,
+      });
+      showToast("已在顶部新增立项行，请填写各项内容");
+      renderTable();
+      renderTaskList();
+      projectTbody.closest(".table-wrap")?.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    /* 左侧 Expert Agent 栏：默认收起，点击按钮切换展开/收起 */
+    const colLeft = document.getElementById("colLeft");
+    const sidebarToggle = document.getElementById("sidebarToggle");
+    sidebarToggle.addEventListener("click", () => {
+      const collapsed = colLeft.classList.toggle("collapsed");
+      sidebarToggle.textContent = collapsed ? "›" : "‹";
+      sidebarToggle.setAttribute("aria-label", collapsed ? "展开侧边栏" : "收起侧边栏");
+      sidebarToggle.title = collapsed ? "展开侧边栏" : "收起侧边栏";
+    });
+
+    /* 同步立项列表到 sessionStorage，供 A 卡下拉选用 */
+    function syncProjectsToStorage() {
+      const slim = projects.map(p => ({
+        id: p.id, system: p.system, name: p.name,
+        periodStart: p.periodStart, periodEnd: p.periodEnd,
+      }));
+      sessionStorage.setItem("fExpertProjects", JSON.stringify(slim));
+    }
+
+    // 初始化：默认 F 系统入口，右侧展示立项表
+    initAgents();
+    initFilters();
+    updateNewButtonState();
+    renderTable();
+    renderTaskList();
+    syncProjectsToStorage();
+  </script>
+</body>
+</html>
